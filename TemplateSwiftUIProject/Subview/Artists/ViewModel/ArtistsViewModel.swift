@@ -29,8 +29,6 @@ final class ArtistsViewModel: ObservableObject {
 
     @Published private(set) var viewState: ArtistsViewState = .loading
 
-    @Published private(set) var isRefreshing = false
-
     @Published private(set) var isLoadingNextPage = false
 
     @Published private(set) var paginationError = false
@@ -76,50 +74,10 @@ final class ArtistsViewModel: ObservableObject {
         }
     }
 
-    // MARK: - Refresh
-
-    func refresh() async {
-        guard !isRefreshing else {
-            return
-        }
-
-        let requestID = UUID()
-        currentRequestID = requestID
-
-        isRefreshing = true
-        paginationError = false
-
-        defer {
-            isRefreshing = false
-        }
-
-        do {
-            let page = try await dropListDataSource.refreshArtists()
-
-            guard currentRequestID == requestID else {
-                return
-            }
-
-            viewState = .content(page.artists)
-        } catch {
-            guard currentRequestID == requestID else {
-                return
-            }
-
-            // При ошибке обновления сохраняем уже отображаемые данные.
-            if case .content = viewState {
-                return
-            }
-
-            viewState = .error
-        }
-    }
-
     // MARK: - Pagination
 
     func loadNextPageIfNeeded(for artist: Artist) async {
         guard !isLoadingNextPage,
-              !isRefreshing,
               !paginationError,
               case .content(let artists) = viewState,
               artists.last?.id == artist.id
@@ -159,6 +117,9 @@ final class ArtistsViewModel: ObservableObject {
 
     private func loadNextPageRetry() async {
         guard !isLoadingNextPage else {
+            // метод loadNextPageRetry может быть вызван только если ммы нажали retry
+            // и в этом случае isLoadingNextPage уже = false
+            // поэтому данные guard с return это аномальное поведение?
             return
         }
 
@@ -181,24 +142,49 @@ final class ArtistsViewModel: ObservableObject {
     }
 }
 
-// =================================================
-// MARK: - LowerSectionPage Mapping
-// =================================================
 
-private extension LowerSectionPage {
 
-    var artists: [Artist] {
-        items.map { item in
-            Artist(
-                id: item.id,
-                name: item.title,
-                tag: item.tag ?? item.id,
-                orderIndex: item.orderIndex ?? 0,
-                imageURL: item.coverImageURL
-            )
-        }
-    }
-}
+
+
+//    // MARK: - Refresh
+//
+//    func refresh() async {
+//        guard !isRefreshing else {
+//            return
+//        }
+//
+//        let requestID = UUID()
+//        currentRequestID = requestID
+//
+//        isRefreshing = true
+//        paginationError = false
+//
+//        defer {
+//            isRefreshing = false
+//        }
+//
+//        do {
+//            let page = try await dropListDataSource.refreshArtists()
+//
+//            guard currentRequestID == requestID else {
+//                return
+//            }
+//
+//            viewState = .content(page.artists)
+//        } catch {
+//            guard currentRequestID == requestID else {
+//                return
+//            }
+//
+//            // При ошибке обновления сохраняем уже отображаемые данные.
+//            if case .content = viewState {
+//                return
+//            }
+//
+//            viewState = .error
+//        }
+//    }
+
 
 
 // MARK: - before new implementetion artist

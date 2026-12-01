@@ -33,7 +33,12 @@
 import Foundation
 import FirebaseFirestore
 
-
+//enum NextPageResult {
+//    case loaded(page: LowerSectionPage)
+//    case noMore
+//    case invalidState
+//    case alreadyLoading
+//}
 enum NextPageResult {
 
     case loaded(page: LowerSectionPage)
@@ -582,7 +587,6 @@ extension DropListDataSource {
 extension DropListDataSource {
 
     // MARK: - Initial Loading
-
     func loadInitialArtists() async throws -> LowerSectionPage {
         let item = CarouselItemType.artists
 
@@ -591,21 +595,6 @@ extension DropListDataSource {
             return cachedPage
         }
 
-        // Не допускаем одновременную загрузку одной страницы.
-        guard await pagesCache.beginLoading(item) else {
-            if let cachedPage = await pagesCache.get(item) {
-                return cachedPage
-            }
-
-            throw CancellationError()
-        }
-
-        defer {
-            Task {
-                await pagesCache.endLoading(item)
-            }
-        }
-
         let page = try await firestoreService.fetchInitialLowerPage(
             for: item,
             pageSize: pageSize
@@ -616,37 +605,12 @@ extension DropListDataSource {
         return page
     }
 
-    // MARK: - Refresh
-
-    func refreshArtists() async throws -> LowerSectionPage {
-        let item = CarouselItemType.artists
-
-        // Удаляем старую страницу перед повторной загрузкой.
-        await pagesCache.remove(item)
-
-        guard await pagesCache.beginLoading(item) else {
-            throw CancellationError()
-        }
-
-        defer {
-            Task {
-                await pagesCache.endLoading(item)
-            }
-        }
-
-        let page = try await firestoreService.fetchInitialLowerPage(
-            for: item,
-            pageSize: pageSize
-        )
-
-        await pagesCache.set(item, page: page)
-
-        return page
-    }
 
     // MARK: - Pagination
-
+    
+    
     func loadNextArtistsPage() async throws -> LowerSectionPage? {
+
         let item = CarouselItemType.artists
 
         guard let currentPage = await pagesCache.get(item),
@@ -654,17 +618,6 @@ extension DropListDataSource {
               let lastSnapshot = currentPage.lastDocumentSnapshot
         else {
             return nil
-        }
-
-        // Не допускаем повторную загрузку следующей страницы.
-        guard await pagesCache.beginLoading(item) else {
-            return nil
-        }
-
-        defer {
-            Task {
-                await pagesCache.endLoading(item)
-            }
         }
 
         let nextPage = try await firestoreService.fetchNextLowerPage(
@@ -686,7 +639,162 @@ extension DropListDataSource {
 }
 
 
+//    func loadNextArtistsPage() async throws -> LowerSectionPage? {
+//
+//        let item = CarouselItemType.artists
+//
+//        guard let currentPage = await pagesCache.get(item),
+//              currentPage.hasMore,
+//              let lastSnapshot = currentPage.lastDocumentSnapshot
+//        else {
+//            return nil
+//        }
+//
+//        guard await pagesCache.beginLoading(item) else {
+//            return nil
+//        }
+//
+//        do {
+//            let nextPage = try await firestoreService.fetchNextLowerPage(
+//                for: item,
+//                after: lastSnapshot,
+//                pageSize: pageSize
+//            )
+//
+//            let updatedPage = LowerSectionPage(
+//                items: currentPage.items + nextPage.items,
+//                lastDocumentSnapshot: nextPage.lastDocumentSnapshot,
+//                hasMore: nextPage.hasMore
+//            )
+//
+//            await pagesCache.set(item, page: updatedPage)
+//            await pagesCache.endLoading(item)
+//
+//            return updatedPage
+//
+//        } catch {
+//            await pagesCache.endLoading(item)
+//            throw error
+//        }
+//    }
 
+//    func loadNextArtistsPage() async throws -> LowerSectionPage? {
+//        let item = CarouselItemType.artists
+//
+//        guard let currentPage = await pagesCache.get(item),
+//              currentPage.hasMore,
+//              let lastSnapshot = currentPage.lastDocumentSnapshot
+//        else {
+//            return nil
+//        }
+//
+//
+//        guard await pagesCache.beginLoading(item) else {
+//            return nil
+//        }
+//
+//        defer {
+//            Task {
+//                await pagesCache.endLoading(item)
+//            }
+//        }
+//
+//        let nextPage = try await firestoreService.fetchNextLowerPage(
+//            for: item,
+//            after: lastSnapshot,
+//            pageSize: pageSize
+//        )
+//
+//
+//
+//        let updatedPage = LowerSectionPage(
+//            items: currentPage.items + nextPage.items,
+//            lastDocumentSnapshot: nextPage.lastDocumentSnapshot,
+//            hasMore: nextPage.hasMore
+//        )
+//
+//        await pagesCache.set(item, page: updatedPage)
+//
+//        return updatedPage
+//    }
+
+
+
+
+
+
+
+
+// Не допускаем повторную загрузку следующей страницы.
+// это может быть блоком если при первой загрузки ушли с экрана (убили его)
+// затем зашли заново пришли сюда а тут еще с первой попытки бегин лоадинг
+// следовательно мы не сможем вызвать подгрузку новых данных
+// есть ли в нем смысл???
+// если вернет нил что будет во вью модели?
+
+
+
+// мы это уже делаем в сервисе но зачем мы это делаем в дроп топ хотя и там мы это тоже делаем в сервисе?
+//        // Пустая страница означает конец списка.
+//        if nextPage.items.isEmpty {
+//            mergedPage = LowerSectionPage(
+//                items: currentPage.items,
+//                lastDocumentSnapshot: currentPage.lastDocumentSnapshot,
+//                hasMore: false
+//            )
+//        } else {
+//            // Объединяем старые и новые элементы.
+//            mergedPage = LowerSectionPage(
+//                items: currentPage.items + nextPage.items,
+//                lastDocumentSnapshot: nextPage.lastDocumentSnapshot,
+//                hasMore: nextPage.hasMore
+//            )
+//        }
+
+
+//    // MARK: - Refresh
+//
+//    func refreshArtists() async throws -> LowerSectionPage {
+//        let item = CarouselItemType.artists
+//
+//        // Удаляем старую страницу перед повторной загрузкой.
+//        await pagesCache.remove(item)
+//
+//        guard await pagesCache.beginLoading(item) else {
+//            throw CancellationError()
+//        }
+//
+//        defer {
+//            Task {
+//                await pagesCache.endLoading(item)
+//            }
+//        }
+//
+//        let page = try await firestoreService.fetchInitialLowerPage(
+//            for: item,
+//            pageSize: pageSize
+//        )
+//
+//        await pagesCache.set(item, page: page)
+//
+//        return page
+//    }
+
+
+//        // Не допускаем одновременную загрузку одной страницы.
+//        guard await pagesCache.beginLoading(item) else {
+//            if let cachedPage = await pagesCache.get(item) {
+//                return cachedPage
+//            }
+//
+//            throw CancellationError()
+//        }
+//
+//        defer {
+//            Task {
+//                await pagesCache.endLoading(item)
+//            }
+//        }
 
 //// =================================================
 //// MARK: - Artists — Pagination

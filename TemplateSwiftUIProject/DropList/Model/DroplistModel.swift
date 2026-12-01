@@ -566,6 +566,23 @@ struct LowerSectionPage {
     let hasMore: Bool
 }
 
+//  LowerSectionPage Mapping
+
+extension LowerSectionPage {
+    
+    var artists: [Artist] {
+        items.map { item in
+            Artist(
+                id: item.id,
+                name: item.title,
+                tag: item.tag ?? item.id,
+                orderIndex: item.orderIndex ?? 0,
+                imageURL: item.coverImageURL
+            )
+        }
+    }
+}
+
 
 //  5. CarouselItem — элементы средней секции
 
