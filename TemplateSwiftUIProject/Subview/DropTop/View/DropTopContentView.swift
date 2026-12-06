@@ -227,45 +227,43 @@ private extension DropTopContentView {
             id: $currentScrollID,
             anchor: .top
         )
-        .refreshable {
-            // Здесь будет обновление текущего тега.
-            // await viewModel.refresh()
-        }
+//        .refreshable {
+//            // Здесь будет обновление текущего тега.
+//            // await viewModel.refresh()
+//        }
     }
 
     // MARK: - Pagination Footer
 
+    // TODO: Учесть нижний TabBar при адаптивной настройке UI всего проекта.
+    // Сейчас футер пагинации может частично скрываться за TabBar.
     @ViewBuilder
     var paginationFooter: some View {
         if viewModel.paginationError != nil {
-            VStack(spacing: 8) {
-                Text(
-                    Localized.DropTopContentView
-                        .paginationError.localized()
-                )
-                .font(.subheadline)
-                .foregroundStyle(AppColors.secondary)
-                .multilineTextAlignment(.center)
+            HStack {
+                Spacer()
 
-                Button {
-                    viewModel.loadNextPage()
-                } label: {
-                    Label(
+                VStack(spacing: 6) {
+                    Text(
                         Localized.DropTopContentView
-                            .loadMore.localized(),
-                        systemImage: AppIcons.Actions.refresh
+                            .paginationError.localized()
                     )
-                    .font(.subheadline.weight(.medium))
-                }
-                .buttonStyle(.plain)
-                .tint(AppColors.activeColor)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 20)
+                    .foregroundStyle(AppColors.secondary)
 
+                    Button(
+                        Localized.DropTopContentView.retry.localized()
+                    ) {
+                        viewModel.loadNextPage()
+                    }
+                    .tint(AppColors.activeColor)
+                }
+
+                Spacer()
+            }
+            .padding(.vertical, 12)
         } else {
             ProgressView()
-                .padding(.vertical, 20)
+                .padding(.vertical, 12)
         }
     }
 }
@@ -383,6 +381,41 @@ private extension DropTopContentView {
 
 
 
+
+
+//    @ViewBuilder
+//    var paginationFooter: some View {
+//        if viewModel.paginationError != nil {
+//            VStack(spacing: 8) {
+//                Text(
+//                    Localized.DropTopContentView
+//                        .paginationError.localized()
+//                )
+//                .font(.subheadline)
+//                .foregroundStyle(AppColors.secondary)
+//                .multilineTextAlignment(.center)
+//
+//                Button {
+//                    viewModel.loadNextPage()
+//                } label: {
+//                    Label(
+//                        Localized.DropTopContentView
+//                            .loadMore.localized(),
+//                        systemImage: AppIcons.Actions.refresh
+//                    )
+//                    .font(.subheadline.weight(.medium))
+//                }
+//                .buttonStyle(.plain)
+//                .tint(AppColors.activeColor)
+//            }
+//            .frame(maxWidth: .infinity)
+//            .padding(.vertical, 20)
+//
+//        } else {
+//            ProgressView()
+//                .padding(.vertical, 20)
+//        }
+//    }
 
 // MARK: - before localized() + AppColor + ErrorContext
 

@@ -45,7 +45,7 @@
 "dropTopContentView.tag.artist" = "Артисты";
 
 "dropTopContentView.paginationError" = "Что-то пошло не так!";
-"dropTopContentView.loadMore" = "Загрузить ещё";
+"dropTopContentView.retry" = "Повторить";
 /* TracklistView */
 "tracklistView.loading" = "Загрузка...";
 "tracklistView.failedToLoadData" = "Не удалось загрузить данные";

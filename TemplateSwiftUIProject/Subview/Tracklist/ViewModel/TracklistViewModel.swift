@@ -185,14 +185,6 @@ final class TracklistViewModel: ObservableObject {
     
     // MARK: - Track Actions
 
-    //        let track = MyTrackCloud(
-    //            videoId: item.id,
-    //            title: item.title,
-    //            artist: item.subtitle,
-    //            thumbnailURL: item.thumbnailURL?.absoluteString,
-    //            createdAt: Date()
-    //        )
-    
     func addToPlaylist(
         _ item: LowerItem
     ) async throws -> PlaylistActionResult {
@@ -234,6 +226,16 @@ final class TracklistViewModel: ObservableObject {
     }
 }
 
+
+
+
+//        let track = MyTrackCloud(
+//            videoId: item.id,
+//            title: item.title,
+//            artist: item.subtitle,
+//            thumbnailURL: item.thumbnailURL?.absoluteString,
+//            createdAt: Date()
+//        )
 
 
 // MARK: -  before removing versioning DataRefreshStateStore.

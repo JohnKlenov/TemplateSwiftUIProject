@@ -63,16 +63,18 @@ enum Localized {
     }
 
     enum DropTopContentView {
+
         static let title =
             "dropTopContentView.title"
 
         static let paginationError =
             "dropTopContentView.paginationError"
 
-        static let loadMore =
-            "dropTopContentView.loadMore"
+        static let retry =
+            "dropTopContentView.retry"
 
         enum Tag {
+
             static let all =
                 "dropTopContentView.tag.all"
 
@@ -564,6 +566,32 @@ enum Localized {
 
 
 
+
+
+//    enum DropTopContentView {
+//        static let title =
+//            "dropTopContentView.title"
+//
+//        static let paginationError =
+//            "dropTopContentView.paginationError"
+//
+//        static let loadMore =
+//            "dropTopContentView.loadMore"
+//
+//        enum Tag {
+//            static let all =
+//                "dropTopContentView.tag.all"
+//
+//            static let topYear =
+//                "dropTopContentView.tag.topYear"
+//
+//            static let topQuarter =
+//                "dropTopContentView.tag.topQuarter"
+//
+//            static let artist =
+//                "dropTopContentView.tag.artist"
+//        }
+//    }
 
 //    enum TabBar {
 //        static let home = "tab.home"

@@ -45,7 +45,7 @@
 "dropTopContentView.tag.artist" = "Artist";
 
 "dropTopContentView.paginationError" = "Something went wrong!";
-"dropTopContentView.loadMore" = "Load more";
+"dropTopContentView.retry" = "Retry";
 /* TracklistView */
 "tracklistView.loading" = "Loading...";
 "tracklistView.failedToLoadData" = "Failed to load data";
