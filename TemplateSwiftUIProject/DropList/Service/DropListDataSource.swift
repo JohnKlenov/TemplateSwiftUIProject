@@ -27,18 +27,20 @@
 //    case invalidState(itemId: String?)
 //}
 
-
-// MARK: - DropListDataSource
-
-import Foundation
-import FirebaseFirestore
-
 //enum NextPageResult {
 //    case loaded(page: LowerSectionPage)
 //    case noMore
 //    case invalidState
 //    case alreadyLoading
 //}
+
+
+// MARK: - DropListDataSource
+
+import Foundation
+import FirebaseFirestore
+
+
 enum NextPageResult {
 
     case loaded(page: LowerSectionPage)
@@ -127,6 +129,10 @@ final class DropListDataSource {
     func lastUpdated() async -> Date? {
 
         await dataRefreshStateStore.currentLastUpdated()
+    }
+    
+    func currentDataRevision() async -> Int {
+        await dataRefreshStateStore.currentRevision()
     }
 
     // MARK: - Initial Load
@@ -279,91 +285,6 @@ final class DropListDataSource {
         }
     }
 
-//    func loadNextPageIfNeeded(
-//        for item: CarouselItemType
-//    ) async throws -> NextPageResult {
-//
-//        // ============================================================
-//        // Получаем текущее состояние конкретного списка.
-//        //
-//        // Для droplistDetails / topDropDetails cacheKey содержит
-//        // playlistId, поэтому каждый playlist имеет свой cache.
-//        // ============================================================
-//
-//        guard let currentPage =
-//                await pagesCache.get(item)
-//        else {
-//
-//            return .invalidState
-//        }
-//
-//        // ============================================================
-//        // Если больше страниц нет — сразу завершаем pagination.
-//        // ============================================================
-//
-//        guard currentPage.hasMore,
-//              let lastSnapshot = currentPage.lastDocumentSnapshot
-//        else {
-//
-//            return .noMore
-//        }
-//
-//        // ============================================================
-//        // Получаем следующую страницу.
-//        //
-//        // Сам DropListFirestoreService определяет,
-//        // откуда брать данные в зависимости от item.
-//        // ============================================================
-//
-//        let nextPage =
-//            try await firestoreService.fetchNextLowerPage(
-//                for: item,
-//                after: lastSnapshot,
-//                pageSize: pageSize
-//            )
-//
-//        // ============================================================
-//        // Пустая страница = конец списка.
-//        // ============================================================
-//
-//        if nextPage.items.isEmpty {
-//
-//            let mergedPage = LowerSectionPage(
-//                items: currentPage.items,
-//                lastDocumentSnapshot: currentPage.lastDocumentSnapshot,
-//                hasMore: false
-//            )
-//
-//            await pagesCache.set(
-//                item,
-//                page: mergedPage
-//            )
-//
-//            return .noMore
-//        }
-//
-//        // ============================================================
-//        // Нормальная страница.
-//        // ============================================================
-//
-//        let mergedItems =
-//            currentPage.items + nextPage.items
-//
-//        let mergedPage = LowerSectionPage(
-//            items: mergedItems,
-//            lastDocumentSnapshot: nextPage.lastDocumentSnapshot,
-//            hasMore: nextPage.hasMore
-//        )
-//
-//        await pagesCache.set(
-//            item,
-//            page: mergedPage
-//        )
-//
-//        return .loaded(
-//            page: mergedPage
-//        )
-//    }
 
     // MARK: - Soft Refresh
 
@@ -579,7 +500,6 @@ extension DropListDataSource {
     }
 }
 
-
 // =================================================
 // MARK: - Artists
 // =================================================
@@ -587,10 +507,10 @@ extension DropListDataSource {
 extension DropListDataSource {
 
     // MARK: - Initial Loading
+
     func loadInitialArtists() async throws -> LowerSectionPage {
         let item = CarouselItemType.artists
 
-        // Сначала проверяем общий кэш.
         if let cachedPage = await pagesCache.get(item) {
             return cachedPage
         }
@@ -607,17 +527,22 @@ extension DropListDataSource {
 
 
     // MARK: - Pagination
-    
-    
-    func loadNextArtistsPage() async throws -> LowerSectionPage? {
 
+    func loadNextArtistsPage() async throws -> ArtistsPaginationResult {
         let item = CarouselItemType.artists
 
-        guard let currentPage = await pagesCache.get(item),
-              currentPage.hasMore,
-              let lastSnapshot = currentPage.lastDocumentSnapshot
-        else {
-            return nil
+        guard let currentPage = await pagesCache.get(item) else {
+            return .cacheMissing
+        }
+
+        guard currentPage.hasMore else {
+            return .noMore
+        }
+
+        guard let lastSnapshot = currentPage.lastDocumentSnapshot else {
+            // Страница сообщает о наличии продолжения,
+            // но курсор для следующего запроса отсутствует.
+            return .cacheMissing
         }
 
         let nextPage = try await firestoreService.fetchNextLowerPage(
@@ -634,9 +559,804 @@ extension DropListDataSource {
 
         await pagesCache.set(item, page: updatedPage)
 
-        return updatedPage
+        return .loaded(updatedPage)
     }
 }
+
+
+
+
+
+
+
+//import Foundation
+//import FirebaseFirestore
+//
+//// MARK: - DropListDataSource
+//
+//enum NextPageResult {
+//    case loaded(page: LowerSectionPage)
+//    case noMore
+//    case invalidState
+//}
+//
+//struct DropListUserFacingError: Error {
+//    let message: String
+//}
+//
+//enum DropListDataSourceError: Error {
+//    case cacheInvalidated
+//}
+//
+//final class DropListDataSource {
+//
+//    // MARK: - Dependencies
+//
+//    private let firestoreService: DropListFirestoreServiceProtocol
+//    private let errorHandler: ErrorDiagnosticsProtocol
+//    private let alertManager: AlertManager
+//    private let pageSize: Int
+//
+//    // MARK: - Cached State
+//
+//    private let pagesCache = PagesCache()
+//
+//    // MARK: - Data Refresh State
+//
+//    private let dataRefreshStateStore = DataRefreshStateStore()
+//
+//    private let userProvider: CurrentUserProvider
+//
+//    private let dropTopPageSize = 30
+//
+//    // MARK: - Init
+//
+//    init(
+//        firestoreService: DropListFirestoreServiceProtocol,
+//        errorHandler: ErrorDiagnosticsProtocol,
+//        alertManager: AlertManager = .shared,
+//        userProvider: CurrentUserProvider,
+//        pageSize: Int = 15
+//    ) {
+//        self.firestoreService = firestoreService
+//        self.errorHandler = errorHandler
+//        self.alertManager = alertManager
+//        self.userProvider = userProvider
+//        self.pageSize = pageSize
+//    }
+//
+//    // MARK: - Cache
+//
+//    /// Оставлен для совместимости с существующими вызовами.
+//    /// В новых async-сценариях предпочтительно использовать resetCacheAsync().
+//    func resetCache() {
+//        Task {
+//            await pagesCache.reset()
+//        }
+//    }
+//
+//    func resetCacheAsync() async {
+//        await pagesCache.reset()
+//    }
+//
+//    func cachedPage(
+//        for item: CarouselItemType
+//    ) async -> LowerSectionPage? {
+//        await pagesCache.get(item)
+//    }
+//
+//    // MARK: - Data Refresh State
+//
+//    /// Обновляет время после успешного initial load / refresh.
+//    func markDataUpdated() async {
+//        await dataRefreshStateStore.markUpdated()
+//    }
+//
+//    /// Сбрасывает время последнего обновления.
+//    func resetDataRefreshState() async {
+//        await dataRefreshStateStore.reset()
+//    }
+//
+//    func lastUpdated() async -> Date? {
+//        await dataRefreshStateStore.currentLastUpdated()
+//    }
+//
+//    /// Revision временного кэша — единый источник версии данных.
+//    func currentDataRevision() async -> Int {
+//        await pagesCache.currentRevision()
+//    }
+//
+//    /// Последовательный сброс для retry.
+//    func resetForRetry() async {
+//        await pagesCache.reset()
+//        await dataRefreshStateStore.reset()
+//    }
+//
+//    // MARK: - Initial Load
+//
+//    func loadInitialDropList(
+//        defaultSelectedIndex: Int = 0
+//    ) async -> Result<DropData, DropListUserFacingError> {
+//
+//        let expectedRevision = await pagesCache.currentRevision()
+//
+//        do {
+//            async let topTask: TopSectionModel =
+//                firestoreService.fetchTopSection()
+//
+//            let topSection = try await topTask
+//
+//            let firstPage =
+//                try await firestoreService.fetchInitialLowerPage(
+//                    for: .droplist,
+//                    pageSize: pageSize
+//                )
+//
+//            guard await pagesCache.replaceTemporaryCache(
+//                with: CarouselItemType.droplist,
+//                page: firstPage,
+//                expectedRevision: expectedRevision
+//            ) != nil else {
+//                throw DropListDataSourceError.cacheInvalidated
+//            }
+//
+//            let dropData = DropData(
+//                topSection: topSection,
+//                initialLowerSection: firstPage,
+//                footerState: .idle
+//            )
+//
+//            return .success(dropData)
+//
+//        } catch {
+//            let message = handleError(error)
+//
+//            return .failure(
+//                DropListUserFacingError(
+//                    message: message
+//                )
+//            )
+//        }
+//    }
+//
+//    // MARK: - Tracklist Initial Load
+//
+//    func fetchTracksForTag(
+//        _ item: CarouselItemType
+//    ) async throws -> LowerSectionPage {
+//
+//        let expectedRevision = await pagesCache.currentRevision()
+//
+//        let firstPage =
+//            try await firestoreService.fetchInitialLowerPage(
+//                for: item,
+//                pageSize: pageSize
+//            )
+//
+//        let didSave = await pagesCache.set(
+//            item,
+//            page: firstPage,
+//            expectedRevision: expectedRevision
+//        )
+//
+//        guard didSave else {
+//            throw DropListDataSourceError.cacheInvalidated
+//        }
+//
+//        return firstPage
+//    }
+//
+//    // MARK: - Pagination
+//
+//    func loadNextPageIfNeeded(
+//        for item: CarouselItemType
+//    ) async throws -> NextPageResult {
+//
+//        let canStart = await pagesCache.beginLoading(item)
+//
+//        guard canStart else {
+//            return .invalidState
+//        }
+//
+//        do {
+//            guard let snapshot = await pagesCache.getSnapshot(item) else {
+//                await pagesCache.endLoading(item)
+//                return .invalidState
+//            }
+//
+//            let currentPage = snapshot.page
+//            let expectedRevision = snapshot.revision
+//
+//            guard currentPage.hasMore,
+//                  let lastSnapshot = currentPage.lastDocumentSnapshot
+//            else {
+//                await pagesCache.endLoading(item)
+//                return .noMore
+//            }
+//
+//            let nextPage =
+//                try await firestoreService.fetchNextLowerPage(
+//                    for: item,
+//                    after: lastSnapshot,
+//                    pageSize: pageSize
+//                )
+//
+//            let mergedPage: LowerSectionPage
+//
+//            if nextPage.items.isEmpty {
+//                mergedPage = LowerSectionPage(
+//                    items: currentPage.items,
+//                    lastDocumentSnapshot: currentPage.lastDocumentSnapshot,
+//                    hasMore: false
+//                )
+//            } else {
+//                mergedPage = LowerSectionPage(
+//                    items: currentPage.items + nextPage.items,
+//                    lastDocumentSnapshot: nextPage.lastDocumentSnapshot,
+//                    hasMore: nextPage.hasMore
+//                )
+//            }
+//
+//            let didSave = await pagesCache.set(
+//                item,
+//                page: mergedPage,
+//                expectedRevision: expectedRevision
+//            )
+//
+//            await pagesCache.endLoading(item)
+//
+//            guard didSave else {
+//                return .invalidState
+//            }
+//
+//            if nextPage.items.isEmpty {
+//                return .noMore
+//            }
+//
+//            return .loaded(page: mergedPage)
+//
+//        } catch {
+//            await pagesCache.endLoading(item)
+//            throw error
+//        }
+//    }
+//
+//    // MARK: - Soft Refresh
+//
+//    func refreshAll() async -> DropData? {
+//
+//        let expectedRevision = await pagesCache.currentRevision()
+//
+//        do {
+//            async let topTask: TopSectionModel =
+//                firestoreService.fetchTopSection()
+//
+//            let topSection = try await topTask
+//
+//            let firstPage =
+//                try await firestoreService.fetchInitialLowerPage(
+//                    for: .droplist,
+//                    pageSize: pageSize
+//                )
+//
+//            guard await pagesCache.replaceTemporaryCache(
+//                with: CarouselItemType.droplist,
+//                page: firstPage,
+//                expectedRevision: expectedRevision
+//            ) != nil else {
+//                throw DropListDataSourceError.cacheInvalidated
+//            }
+//
+//            return DropData(
+//                topSection: topSection,
+//                initialLowerSection: firstPage,
+//                footerState: .idle
+//            )
+//
+//        } catch {
+//            let _ = errorHandler.handle(
+//                error: error,
+//                context:
+//                    ErrorContext
+//                    .DropListDataSource_loadInitialDropList_DropListFirestoreService
+//                    .rawValue
+//            )
+//
+//            return nil
+//        }
+//    }
+//
+//    // MARK: - Error Handling
+//
+//    func handleError(
+//        _ error: Error
+//    ) -> String {
+//
+//        if let serviceError =
+//            error as? FirestoreGetServiceError {
+//
+//            let combinedContext =
+//                "\(serviceError.context.rawValue) | " +
+//                "\(ErrorContext.DropListDataSource_loadInitialDropList_DropListFirestoreService.rawValue)"
+//
+//            return errorHandler.handle(
+//                error: serviceError.underlying,
+//                context: combinedContext
+//            )
+//
+//        } else {
+//            return errorHandler.handle(
+//                error: error,
+//                context:
+//                    ErrorContext
+//                    .DropListDataSource_loadInitialDropList_DropListFirestoreService
+//                    .rawValue
+//            )
+//        }
+//    }
+//
+//    // MARK: - Playlist
+//
+//    func addTrackToPlaylist(
+//        _ track: MyTrackCloud
+//    ) async throws {
+//
+//        guard let userId = userProvider.currentUser()?.uid else {
+//            let error = AppInternalError.notSignedIn
+//
+//            let _ = errorHandler.handle(
+//                error: error,
+//                context: ErrorContext
+//                    .DropListDataSource_addTrackToPlaylist_notSignedIn
+//                    .rawValue
+//            )
+//
+//            throw error
+//        }
+//
+//        try await firestoreService.addTrackToPlaylist(
+//            userId: userId,
+//            track: track
+//        )
+//    }
+//}
+//
+//// =================================================
+//// MARK: - DropTop — Cache
+//// =================================================
+//
+//extension DropListDataSource {
+//
+//    func cachedDropTopPage(
+//        for tag: DropTopTag
+//    ) async -> LowerSectionPage? {
+//        await pagesCache.get(tag)
+//    }
+//}
+//
+//// =================================================
+//// MARK: - DropTop — Initial Fetch
+//// =================================================
+//
+//extension DropListDataSource {
+//
+//    func fetchDropTopPage(
+//        for tag: DropTopTag
+//    ) async throws -> LowerSectionPage {
+//
+//        let expectedRevision = await pagesCache.currentRevision()
+//
+//        let page = try await firestoreService.fetchInitialDropTopPage(
+//            for: tag,
+//            pageSize: dropTopPageSize
+//        )
+//
+//        let didSave = await pagesCache.set(
+//            tag,
+//            page: page,
+//            expectedRevision: expectedRevision
+//        )
+//
+//        guard didSave else {
+//            throw DropListDataSourceError.cacheInvalidated
+//        }
+//
+//        return page
+//    }
+//}
+//
+//// =================================================
+//// MARK: - DropTop — Pagination
+//// =================================================
+//
+//extension DropListDataSource {
+//
+//    func loadNextDropTopPageIfNeeded(
+//        for tag: DropTopTag
+//    ) async throws -> NextPageResult {
+//
+//        let canStart = await pagesCache.beginLoading(tag)
+//
+//        guard canStart else {
+//            return .invalidState
+//        }
+//
+//        do {
+//            guard let snapshot = await pagesCache.getSnapshot(tag) else {
+//                await pagesCache.endLoading(tag)
+//                return .invalidState
+//            }
+//
+//            let currentPage = snapshot.page
+//            let expectedRevision = snapshot.revision
+//
+//            guard currentPage.hasMore else {
+//                await pagesCache.endLoading(tag)
+//                return .noMore
+//            }
+//
+//            guard let lastSnapshot = currentPage.lastDocumentSnapshot else {
+//                await pagesCache.endLoading(tag)
+//                return .invalidState
+//            }
+//
+//            let nextPage = try await firestoreService.fetchNextDropTopPage(
+//                for: tag,
+//                after: lastSnapshot,
+//                pageSize: dropTopPageSize
+//            )
+//
+//            let mergedPage: LowerSectionPage
+//
+//            if nextPage.items.isEmpty {
+//                mergedPage = LowerSectionPage(
+//                    items: currentPage.items,
+//                    lastDocumentSnapshot: currentPage.lastDocumentSnapshot,
+//                    hasMore: false
+//                )
+//            } else {
+//                mergedPage = LowerSectionPage(
+//                    items: currentPage.items + nextPage.items,
+//                    lastDocumentSnapshot: nextPage.lastDocumentSnapshot,
+//                    hasMore: nextPage.hasMore
+//                )
+//            }
+//
+//            let didSave = await pagesCache.set(
+//                tag,
+//                page: mergedPage,
+//                expectedRevision: expectedRevision
+//            )
+//
+//            await pagesCache.endLoading(tag)
+//
+//            guard didSave else {
+//                return .invalidState
+//            }
+//
+//            if nextPage.items.isEmpty {
+//                return .noMore
+//            }
+//
+//            return .loaded(page: mergedPage)
+//
+//        } catch {
+//            await pagesCache.endLoading(tag)
+//            throw error
+//        }
+//    }
+//}
+//
+//// =================================================
+//// MARK: - Artists
+//// =================================================
+//
+//extension DropListDataSource {
+//
+//    // MARK: - Initial Loading
+//
+//    func loadInitialArtists() async throws -> LowerSectionPage {
+//
+//        let item = CarouselItemType.artists
+//
+//        if let cachedPage = await pagesCache.get(item) {
+//            return cachedPage
+//        }
+//
+//        let expectedRevision = await pagesCache.currentRevision()
+//
+//        let page = try await firestoreService.fetchInitialLowerPage(
+//            for: item,
+//            pageSize: pageSize
+//        )
+//
+//        let didSave = await pagesCache.set(
+//            item,
+//            page: page,
+//            expectedRevision: expectedRevision
+//        )
+//
+//        guard didSave else {
+//            throw DropListDataSourceError.cacheInvalidated
+//        }
+//
+//        return page
+//    }
+//
+//    // MARK: - Pagination
+//
+//    func loadNextArtistsPage() async throws -> ArtistsPaginationResult {
+//
+//        let item = CarouselItemType.artists
+//
+//        guard let snapshot = await pagesCache.getSnapshot(item) else {
+//            return .cacheMissing
+//        }
+//
+//        let currentPage = snapshot.page
+//        let expectedRevision = snapshot.revision
+//
+//        guard currentPage.hasMore else {
+//            return .noMore
+//        }
+//
+//        guard let lastSnapshot = currentPage.lastDocumentSnapshot else {
+//            return .cacheMissing
+//        }
+//
+//        let nextPage = try await firestoreService.fetchNextLowerPage(
+//            for: item,
+//            after: lastSnapshot,
+//            pageSize: pageSize
+//        )
+//
+//        let updatedPage = LowerSectionPage(
+//            items: currentPage.items + nextPage.items,
+//            lastDocumentSnapshot: nextPage.lastDocumentSnapshot,
+//            hasMore: nextPage.hasMore
+//        )
+//
+//        let didSave = await pagesCache.set(
+//            item,
+//            page: updatedPage,
+//            expectedRevision: expectedRevision
+//        )
+//
+//        guard didSave else {
+//            return .cacheMissing
+//        }
+//
+//        return .loaded(updatedPage)
+//    }
+//}
+//
+
+
+
+
+
+
+
+
+
+//Небольшое изменение в DroplistViewModel
+
+//Вместо двух независимых операций:
+//dropListDataSource.resetCache()
+//
+//Task {
+//    await dropListDataSource.resetDataRefreshState()
+//}
+
+//Используем один последовательный вызов:
+//Task {
+//    await dropListDataSource.resetForRetry()
+//}
+
+
+//Если после сброса сразу запускается загрузка, она должна выполняться внутри этого же Task, после resetForRetry():
+//Task {
+//    await dropListDataSource.resetForRetry()
+//    await loadInitialDropList()
+//}
+
+
+//Здесь loadInitialDropList() — твой существующий метод ViewModel; если он уже запускает загрузку самостоятельно, второй вызов добавлять не нужно.
+//5. Как теперь работает revision
+//1. Первая успешная загрузка Droplist
+//   
+//   replaceTemporaryCache() проверяет старую версию, увеличивает revision, очищает временный кэш и записывает первую страницу.
+//2. Успешный refreshAll()
+//   
+//   Аналогично создаётся новая версия кэша. Старые страницы Artists, DropTop и Tracklist удаляются.
+//3. Retry
+//   
+//   resetForRetry() увеличивает revision и очищает временный кэш.
+//4. Запрос Firestore завершился после сброса
+//   
+//   set(expectedRevision:) отклоняет запись, поскольку версия уже изменилась.
+//Важное уточнение: этот механизм защищает именно записи в кэш. Для защиты интерфейса от устаревших ответов по-прежнему нужны твои currentRequestID и проверки revision в ViewModel.
+//
+//И ещё одна вещь: resetCache() я оставил для совместимости с существующими вызовами, но в новых сценариях используй resetCacheAsync() или resetForRetry(), чтобы не создавать неуправляемые фоновые сбросы.
+//
+//Моя рекомендация: сначала внедри эти три сущности и проверь компиляцию. Затем отдельно проверим ArtistsViewModel и DropTopViewModel: там важно правильно обработать ситуацию, когда пагинация получает .cacheMissing или .invalidState из-за изменения revision.
+
+
+
+
+
+
+
+
+
+
+//    func loadNextPageIfNeeded(
+//        for item: CarouselItemType
+//    ) async throws -> NextPageResult {
+//
+//        // ============================================================
+//        // Получаем текущее состояние конкретного списка.
+//        //
+//        // Для droplistDetails / topDropDetails cacheKey содержит
+//        // playlistId, поэтому каждый playlist имеет свой cache.
+//        // ============================================================
+//
+//        guard let currentPage =
+//                await pagesCache.get(item)
+//        else {
+//
+//            return .invalidState
+//        }
+//
+//        // ============================================================
+//        // Если больше страниц нет — сразу завершаем pagination.
+//        // ============================================================
+//
+//        guard currentPage.hasMore,
+//              let lastSnapshot = currentPage.lastDocumentSnapshot
+//        else {
+//
+//            return .noMore
+//        }
+//
+//        // ============================================================
+//        // Получаем следующую страницу.
+//        //
+//        // Сам DropListFirestoreService определяет,
+//        // откуда брать данные в зависимости от item.
+//        // ============================================================
+//
+//        let nextPage =
+//            try await firestoreService.fetchNextLowerPage(
+//                for: item,
+//                after: lastSnapshot,
+//                pageSize: pageSize
+//            )
+//
+//        // ============================================================
+//        // Пустая страница = конец списка.
+//        // ============================================================
+//
+//        if nextPage.items.isEmpty {
+//
+//            let mergedPage = LowerSectionPage(
+//                items: currentPage.items,
+//                lastDocumentSnapshot: currentPage.lastDocumentSnapshot,
+//                hasMore: false
+//            )
+//
+//            await pagesCache.set(
+//                item,
+//                page: mergedPage
+//            )
+//
+//            return .noMore
+//        }
+//
+//        // ============================================================
+//        // Нормальная страница.
+//        // ============================================================
+//
+//        let mergedItems =
+//            currentPage.items + nextPage.items
+//
+//        let mergedPage = LowerSectionPage(
+//            items: mergedItems,
+//            lastDocumentSnapshot: nextPage.lastDocumentSnapshot,
+//            hasMore: nextPage.hasMore
+//        )
+//
+//        await pagesCache.set(
+//            item,
+//            page: mergedPage
+//        )
+//
+//        return .loaded(
+//            page: mergedPage
+//        )
+//    }
+
+
+
+
+//    func loadInitialArtists() async throws -> LowerSectionPage {
+//        let item = CarouselItemType.artists
+//
+//        // Первую страницу всегда загружаем из Firestore,
+//        // чтобы не возвращать устаревшие данные из кэша.
+//        let page = try await firestoreService.fetchInitialLowerPage(
+//            for: item,
+//            pageSize: pageSize
+//        )
+//
+//        await pagesCache.set(item, page: page)
+//
+//        return page
+//    }
+
+
+// MARK: - before ArtistsPaginationResult
+
+
+//extension DropListDataSource {
+//
+//    // MARK: - Initial Loading
+//    func loadInitialArtists() async throws -> LowerSectionPage {
+//        let item = CarouselItemType.artists
+//
+//        // Сначала проверяем общий кэш.
+//        if let cachedPage = await pagesCache.get(item) {
+//            return cachedPage
+//        }
+//
+//        let page = try await firestoreService.fetchInitialLowerPage(
+//            for: item,
+//            pageSize: pageSize
+//        )
+//
+//        await pagesCache.set(item, page: page)
+//
+//        return page
+//    }
+//
+//
+//    // MARK: - Pagination
+//    
+//    
+//    func loadNextArtistsPage() async throws -> LowerSectionPage? {
+//
+//        let item = CarouselItemType.artists
+//
+//        guard let currentPage = await pagesCache.get(item),
+//              currentPage.hasMore,
+//              let lastSnapshot = currentPage.lastDocumentSnapshot
+//        else {
+//            // еще сохраняется кейс при котором мы делаем loadNextArtistsPage() а кэша нет
+//            // то есть мы обновили экран дроп лист сразу пришли на артист в этот момент версия еще не изменилась и мы не вызывали получения данных с самого начала
+//            // но затем версия изменилась и мы делаем loadNextArtistsPage() и попадаем в в блок else и return nil
+//            print("loadNextArtistsPage() return nil - - пагинация забокирована")
+//            return nil
+//        }
+//
+//        let nextPage = try await firestoreService.fetchNextLowerPage(
+//            for: item,
+//            after: lastSnapshot,
+//            pageSize: pageSize
+//        )
+//
+//        let updatedPage = LowerSectionPage(
+//            items: currentPage.items + nextPage.items,
+//            lastDocumentSnapshot: nextPage.lastDocumentSnapshot,
+//            hasMore: nextPage.hasMore
+//        )
+//
+//        await pagesCache.set(item, page: updatedPage)
+//
+//        return updatedPage
+//    }
+//}
+
+
 
 
 //    func loadNextArtistsPage() async throws -> LowerSectionPage? {

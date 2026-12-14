@@ -222,6 +222,183 @@ actor PagesCache {
 
 
 
+
+
+
+//import Foundation
+//
+//// MARK: - PagesCache
+//
+//actor PagesCache {
+//
+//    // MARK: - Cached State
+//
+//    private var temporaryCache: [String: LowerSectionPage] = [:]
+//    private var permanentCache: [String: LowerSectionPage] = [:]
+//
+//    private var loadingKeys: Set<String> = []
+//
+//    // MARK: - Revision
+//
+//    private var revision: Int = 0
+//
+//    func currentRevision() -> Int {
+//        revision
+//    }
+//
+//    // MARK: - Read
+//
+//    func get(
+//        _ key: any PageCacheKey
+//    ) -> LowerSectionPage? {
+//
+//        if key.isPermanentCache {
+//            return permanentCache[key.cacheKey]
+//        }
+//
+//        return temporaryCache[key.cacheKey]
+//    }
+//
+//    /// Возвращает страницу и её revision в одном обращении к actor.
+//    func getSnapshot(
+//        _ key: any PageCacheKey
+//    ) -> (page: LowerSectionPage, revision: Int)? {
+//
+//        guard let page = get(key) else {
+//            return nil
+//        }
+//
+//        return (page, revision)
+//    }
+//
+//    // MARK: - Write
+//
+//    /// Запись временного кэша только для той версии,
+//    /// в которой начиналась загрузка.
+//    @discardableResult
+//    func set(
+//        _ key: any PageCacheKey,
+//        page: LowerSectionPage,
+//        expectedRevision: Int
+//    ) -> Bool {
+//
+//        if key.isPermanentCache {
+//            permanentCache[key.cacheKey] = page
+//            return true
+//        }
+//
+//        guard revision == expectedRevision else {
+//            return false
+//        }
+//
+//        temporaryCache[key.cacheKey] = page
+//        return true
+//    }
+//
+//    // MARK: - Replace Temporary Cache
+//
+//    /// Атомарно создаёт новую версию временного кэша,
+//    /// очищает старые страницы и сохраняет первую страницу Droplist.
+//    ///
+//    /// Если revision уже изменился во время загрузки,
+//    /// операция не выполняется.
+//    @discardableResult
+//    func replaceTemporaryCache(
+//        with key: any PageCacheKey,
+//        page: LowerSectionPage,
+//        expectedRevision: Int
+//    ) -> Int? {
+//
+//        guard revision == expectedRevision else {
+//            return nil
+//        }
+//
+//        revision += 1
+//        temporaryCache.removeAll()
+//
+//        if key.isPermanentCache {
+//            permanentCache[key.cacheKey] = page
+//        } else {
+//            temporaryCache[key.cacheKey] = page
+//        }
+//
+//        return revision
+//    }
+//
+//    // MARK: - Remove
+//
+//    func remove(
+//        _ key: any PageCacheKey
+//    ) {
+//
+//        if key.isPermanentCache {
+//            permanentCache.removeValue(forKey: key.cacheKey)
+//        } else {
+//            temporaryCache.removeValue(forKey: key.cacheKey)
+//        }
+//    }
+//
+//    // MARK: - Reset
+//
+//    /// Инвалидирует запросы старой версии
+//    /// и очищает временный кэш.
+//    func reset() {
+//        revision += 1
+//        temporaryCache.removeAll()
+//    }
+//
+//    /// Инвалидирует запросы старой версии
+//    /// и очищает оба кэша.
+//    func resetAll() {
+//        revision += 1
+//        temporaryCache.removeAll()
+//        permanentCache.removeAll()
+//    }
+//
+//    // MARK: - Contains
+//
+//    func contains(
+//        _ key: any PageCacheKey
+//    ) -> Bool {
+//
+//        if key.isPermanentCache {
+//            return permanentCache[key.cacheKey] != nil
+//        }
+//
+//        return temporaryCache[key.cacheKey] != nil
+//    }
+//
+//    // MARK: - Loading
+//
+//    func beginLoading(
+//        _ key: any PageCacheKey
+//    ) -> Bool {
+//
+//        guard !loadingKeys.contains(key.cacheKey) else {
+//            return false
+//        }
+//
+//        loadingKeys.insert(key.cacheKey)
+//        return true
+//    }
+//
+//    func endLoading(
+//        _ key: any PageCacheKey
+//    ) {
+//        loadingKeys.remove(key.cacheKey)
+//    }
+//}
+
+
+
+
+
+
+
+
+
+
+
 // MARK: - Instead of `DropTopPage`, use a generic `LowerSectionPage`, and merge `DropTopPagesCache` with `PagesCache`.
 
 /// Атомарный кэш страниц через actor — предотвращает race conditions

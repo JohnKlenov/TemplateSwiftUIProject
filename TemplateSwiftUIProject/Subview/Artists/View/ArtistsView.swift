@@ -100,9 +100,9 @@ struct ArtistsView: View {
         .background(AppColors.background)
         .navigationTitle("Artists")
         .navigationBarTitleDisplayMode(.inline)
-        .onFirstAppear {
+        .onAppear {
             Task {
-                await viewModel.fetchArtists()
+                await viewModel.checkForDataUpdates()
             }
         }
     }
@@ -297,6 +297,27 @@ struct ArtistsView: View {
         )
     }
 }
+
+
+
+
+
+
+
+
+
+// MARK: - before revision implemintation
+
+//    .onFirstAppear {
+//        Task {
+//            await viewModel.fetchArtists()
+//        }
+//    }
+
+
+
+
+
 
 
 

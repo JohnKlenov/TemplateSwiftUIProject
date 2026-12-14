@@ -42,7 +42,7 @@
 
 
 
-// Tabs Category
+// Tabs Library
 
 // Это список который имеет четкую структуру
 
@@ -65,9 +65,9 @@
 
 
 
-// когда мы на Tabs Category на Alltracks
-// затем перешли на Tabs DropTop обновили контент и перешли назад на Tabs Category / Alltracks
-// нам поидее нужно на onAppier проверять обновился ли на DropTop если да то делать фетч из сети и удалять кэш???
+// когда мы на Tabs Library на Alltracks
+// затем перешли на Tabs Droplist обновили контент и перешли назад на Tabs Library / Alltracks
+// нам поидее нужно на onAppier проверять обновился ли на Droplist если да то делать фетч из сети и удалять кэш???
 
 // фича с зеленым кружочкам над ячейкой трека это зачит мы его включали один раз уже (то есть мы должны иметь отдельный MyPlaylistListened то есть если включали и люьой треклист который мы открывапем должен сверяться с этим массивом и там где нужно простовлять маленький кружочек или точку )
 
@@ -89,6 +89,70 @@
 // у нас вместо LowerSectionPage для DropTop struct DropTopPage и отдельный DropTopPagesCache
 // может можно интегрировать его в PagesCache
 
+
+
+import SwiftUI
+
+struct DroplistViewInjected: View {
+
+    // ============================================================
+    // MARK: - ViewModel
+    // ============================================================
+
+    @StateObject private var viewModel: DroplistViewModel
+
+    // ============================================================
+    // MARK: - Init
+    // ============================================================
+
+    init(
+        sessionManager: AppSessionManager,
+        dropListDataSource: DropListDataSource,
+        playlistUser: PlaylistUser
+    ) {
+        _viewModel = StateObject(
+            wrappedValue: DroplistViewModel(
+                sessionManager: sessionManager,
+                dropListDataSource: dropListDataSource,
+                playlistUser: playlistUser
+            )
+        )
+    }
+
+    // ============================================================
+    // MARK: - Body
+    // ============================================================
+
+    var body: some View {
+        let _ = Self._printChanges()
+
+        DroplistContentView(
+            viewModel: viewModel
+        )
+    }
+}
+
+// MARK: - before PlaylistUser
+
+//import SwiftUI
+//
+//struct DroplistViewInjected: View {
+//    
+//    @StateObject private var viewModel: DroplistViewModel
+//    
+//    init(sessionManager: AppSessionManager, dropListDataSource:DropListDataSource) {
+//        
+//        _viewModel = StateObject(
+//            wrappedValue: DroplistViewModel(
+//                sessionManager: sessionManager, dropListDataSource: dropListDataSource)
+//        )
+//    }
+//    
+//    var body: some View {
+//        let _ = Self._printChanges()
+//        DroplistContentView(viewModel: viewModel)
+//    }
+//}
 
 
 
@@ -264,75 +328,3 @@
 //
 
 // пока не подготавливай ответ по тому что я дам тебе в следующем сообщении контекст в виде кодовой базы!
-
-
-import SwiftUI
-
-struct DroplistViewInjected: View {
-
-    // ============================================================
-    // MARK: - ViewModel
-    // ============================================================
-
-    @StateObject private var viewModel: DroplistViewModel
-
-    // ============================================================
-    // MARK: - Init
-    // ============================================================
-
-    init(
-        sessionManager: AppSessionManager,
-        dropListDataSource: DropListDataSource,
-        playlistUser: PlaylistUser
-    ) {
-        _viewModel = StateObject(
-            wrappedValue: DroplistViewModel(
-                sessionManager: sessionManager,
-                dropListDataSource: dropListDataSource,
-                playlistUser: playlistUser
-            )
-        )
-    }
-
-    // ============================================================
-    // MARK: - Body
-    // ============================================================
-
-    var body: some View {
-        let _ = Self._printChanges()
-
-        DroplistContentView(
-            viewModel: viewModel
-        )
-    }
-}
-
-// MARK: - before PlaylistUser
-
-//import SwiftUI
-//
-//struct DroplistViewInjected: View {
-//    
-//    @StateObject private var viewModel: DroplistViewModel
-//    
-//    init(sessionManager: AppSessionManager, dropListDataSource:DropListDataSource) {
-//        
-//        _viewModel = StateObject(
-//            wrappedValue: DroplistViewModel(
-//                sessionManager: sessionManager, dropListDataSource: dropListDataSource)
-//        )
-//    }
-//    
-//    var body: some View {
-//        let _ = Self._printChanges()
-//        DroplistContentView(viewModel: viewModel)
-//    }
-//}
-
-
-
-
-
-
-
-

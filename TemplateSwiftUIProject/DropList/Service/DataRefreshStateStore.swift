@@ -365,18 +365,26 @@
 
 
 
+
+
 import Foundation
+
+// =================================================
+// MARK: - Data Refresh State Store
+// =================================================
 
 actor DataRefreshStateStore {
 
     private var lastUpdated: Date?
+    private var revision: Int = 0
 
     // =================================================
-    // MARK: Update
+    // MARK: - Update
     // =================================================
 
     func markUpdated() {
         lastUpdated = Date()
+        revision += 1
     }
 
     func reset() {
@@ -384,13 +392,97 @@ actor DataRefreshStateStore {
     }
 
     // =================================================
-    // MARK: Last Updated
+    // MARK: - Last Updated
     // =================================================
 
     func currentLastUpdated() -> Date? {
         lastUpdated
     }
+
+    // =================================================
+    // MARK: - Revision
+    // =================================================
+
+    func currentRevision() -> Int {
+        revision
+    }
 }
+
+
+
+
+
+
+
+//import Foundation
+//
+//// MARK: - DataRefreshStateStore
+//
+//actor DataRefreshStateStore {
+//
+//    // MARK: - State
+//
+//    private var lastUpdated: Date?
+//
+//    // MARK: - Update
+//
+//    func markUpdated() {
+//        lastUpdated = Date()
+//    }
+//
+//    // MARK: - Reset
+//
+//    func reset() {
+//        lastUpdated = nil
+//    }
+//
+//    // MARK: - Read
+//
+//    func currentLastUpdated() -> Date? {
+//        lastUpdated
+//    }
+//}
+
+
+
+
+
+
+
+
+
+// MARK: - before revision implemintation
+
+
+
+//import Foundation
+//
+//actor DataRefreshStateStore {
+//
+//    private var lastUpdated: Date?
+//
+//    // =================================================
+//    // MARK: Update
+//    // =================================================
+//
+//    func markUpdated() {
+//        lastUpdated = Date()
+//    }
+//
+//    func reset() {
+//        lastUpdated = nil
+//    }
+//
+//    // =================================================
+//    // MARK: Last Updated
+//    // =================================================
+//
+//    func currentLastUpdated() -> Date? {
+//        lastUpdated
+//    }
+//}
+
+
 // MARK: -  before removing versioning DataRefreshStateStore.
 
 //import Foundation
