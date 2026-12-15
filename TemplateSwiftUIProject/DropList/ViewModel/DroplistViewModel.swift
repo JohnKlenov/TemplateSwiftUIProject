@@ -682,6 +682,507 @@ final class DroplistViewModel: ObservableObject {
 }
 
 
+
+
+
+
+//import Combine
+//import Foundation
+//
+//enum DropeState {
+//    case loading
+//    case error(String)
+//    case myTracks([MyTrackCloud])
+//    case errorList(String)
+//    case contentList(DropData)
+//}
+//
+//// ================================================================
+//// MARK: - DropeState
+//// ================================================================
+//
+//extension DropeState {
+//
+//    var isError: Bool {
+//        switch self {
+//        case .error, .errorList:
+//            return true
+//
+//        default:
+//            return false
+//        }
+//    }
+//}
+//
+//// ================================================================
+//// MARK: - DroplistViewModel
+//// ================================================================
+//
+//@MainActor
+//final class DroplistViewModel: ObservableObject {
+//
+//    // ============================================================
+//    // MARK: - Published
+//    // ============================================================
+//
+//    @Published var viewState: DropeState = .loading
+//
+//    // ============================================================
+//    // MARK: - Dependencies
+//    // ============================================================
+//
+//    private let sessionManager: AppSessionManager
+//    private let dropListDataSource: DropListDataSource
+//    private let playlistUser: PlaylistUser
+//
+//    // ============================================================
+//    // MARK: - Internal State
+//    // ============================================================
+//
+//    private var cancellables = Set<AnyCancellable>()
+//
+//    private var isDropListLoaded = false
+//    private var isRefreshing = false
+//
+//    private var currentRequestID = UUID()
+//    private var currentPaginationTask: Task<Void, Never>?
+//
+//    // 2 часа. (нужно сделать дольше так как в состоянии Suspended - в памяти 5 минут, 5 часов или 5 дней)
+//    private let autoRefreshThreshold: TimeInterval = 2 * 60 * 60
+//
+//    // ============================================================
+//    // MARK: - Init
+//    // ============================================================
+//
+//    init(
+//        sessionManager: AppSessionManager,
+//        dropListDataSource: DropListDataSource,
+//        playlistUser: PlaylistUser
+//    ) {
+//        self.sessionManager = sessionManager
+//        self.dropListDataSource = dropListDataSource
+//        self.playlistUser = playlistUser
+//
+//        sessionManager.statePublisher
+//            .compactMap { $0 }
+//            .receive(on: DispatchQueue.main)
+//            .sink { [weak self] state in
+//                print("sessionManager.statePublisher")
+//                self?.handleHomeManagerState(state)
+//            }
+//            .store(in: &cancellables)
+//    }
+//
+//    deinit {
+//        print("deinit DroplistViewModel")
+//    }
+//
+//    // ============================================================
+//    // MARK: - Setup
+//    // ============================================================
+//
+//    func setupViewModel() {
+//        viewState = .loading
+//
+//        sessionManager.start()
+//        sessionManager.observe()
+//    }
+//
+//    func setRetryHandler(_ handler: GlobalRetryHandler) {
+//        sessionManager.setRetryHandler(handler)
+//    }
+//
+//    // ============================================================
+//    // MARK: - Retry
+//    // ============================================================
+//
+//    func retry() {
+//        currentRequestID = UUID()
+//
+//        currentPaginationTask?.cancel()
+//        currentPaginationTask = nil
+//
+//        // Пользовательские треки больше не считаем актуальными.
+//        playlistUser.reset()
+//
+//        isDropListLoaded = false
+//        isRefreshing = false
+//
+//        viewState = .loading
+//
+//        // Сначала полностью инвалидируем старый кэш и timestamp.
+//        // Только после этого запускаем повторную загрузку сессии.
+//        Task { [weak self] in
+//            guard let self else {
+//                return
+//            }
+//
+//            await dropListDataSource.resetForRetry()
+//
+//            sessionManager.retry()
+//        }
+//    }
+//
+//    // ============================================================
+//    // MARK: - Initial Load
+//    // ============================================================
+//
+//    func fetchDataDroplist() async {
+//        print("func fetchDataDroplist()")
+//
+//        guard !isDropListLoaded else {
+//            return
+//        }
+//
+//        isDropListLoaded = true
+//
+//        let requestID = UUID()
+//        currentRequestID = requestID
+//
+//        let result = await dropListDataSource.loadInitialDropList()
+//
+//        guard requestID == currentRequestID else {
+//            return
+//        }
+//
+//        guard !viewState.isError else {
+//            return
+//        }
+//
+//        switch result {
+//
+//        case .success(let dropData):
+//
+//            // Первая успешная загрузка Droplist.
+//            //
+//            // PagesCache уже создал новую revision,
+//            // очистил временный кэш и сохранил первую страницу.
+//            //
+//            // Здесь фиксируем только время успешного обновления.
+//
+//            await dropListDataSource.markDataUpdated()
+//
+//            guard requestID == currentRequestID else {
+//                return
+//            }
+//
+//            viewState = .contentList(dropData)
+//
+//        case .failure(let userError):
+//
+//            // Initial load не удался.
+//            // Состояние актуальности сбрасываем.
+//
+//            await dropListDataSource.resetDataRefreshState()
+//
+//            guard requestID == currentRequestID else {
+//                return
+//            }
+//
+//            viewState = .errorList(userError.message)
+//        }
+//    }
+//
+//    // ============================================================
+//    // MARK: - Retry Initial Load
+//    // ============================================================
+//
+//    func retryFetchDataDroplist() {
+//        currentRequestID = UUID()
+//
+//        currentPaginationTask?.cancel()
+//        currentPaginationTask = nil
+//
+//        viewState = .loading
+//        isDropListLoaded = false
+//
+//        Task {
+//            await fetchDataDroplist()
+//        }
+//    }
+//
+//    // ============================================================
+//    // MARK: - Soft Refresh
+//    // ============================================================
+//
+//    func refreshDropList() async {
+//
+//        guard !isRefreshing else {
+//            return
+//        }
+//
+//        isRefreshing = true
+//
+//        defer {
+//            isRefreshing = false
+//        }
+//
+//        let requestID = UUID()
+//        currentRequestID = requestID
+//
+//        // Pagination больше не должна продолжать работать
+//        // со старым состоянием после начала refresh.
+//
+//        currentPaginationTask?.cancel()
+//        currentPaginationTask = nil
+//
+//        if let newData = await dropListDataSource.refreshAll() {
+//
+//            guard requestID == currentRequestID else {
+//                return
+//            }
+//
+//            guard !viewState.isError else {
+//                return
+//            }
+//
+//            // Refresh успешно завершён.
+//            //
+//            // PagesCache уже создал новую revision,
+//            // очистил временный кэш и сохранил первую страницу.
+//            //
+//            // Здесь обновляем только timestamp успешного обновления.
+//
+//            await dropListDataSource.markDataUpdated()
+//
+//            guard requestID == currentRequestID else {
+//                return
+//            }
+//
+//            print("Soft refresh success — UI changed")
+//
+//            viewState = .contentList(newData)
+//
+//        } else {
+//
+//            // Soft refresh failed.
+//            //
+//            // Старый UI НЕ удаляем.
+//            // Пользователь продолжает видеть текущий Droplist.
+//            //
+//            // Состояние актуальности также НЕ сбрасываем:
+//            // неудачный refresh не означает, что уже загруженные
+//            // данные внезапно стали невалидными.
+//
+//            print("Soft refresh failed — UI unchanged")
+//        }
+//    }
+//
+//    // ============================================================
+//    // MARK: - Auto Refresh
+//    // ============================================================
+//
+//    func checkAndRefreshIfNeeded() async {
+//
+//        guard let lastUpdated = await dropListDataSource.lastUpdated() else {
+//            return
+//        }
+//
+//        let elapsed = Date().timeIntervalSince(lastUpdated)
+//
+//        guard elapsed > autoRefreshThreshold else {
+//            return
+//        }
+//
+//        await refreshDropList()
+//    }
+//
+//    // ============================================================
+//    // MARK: - Pagination
+//    // ============================================================
+//
+//    func loadNextPage(for item: CarouselItemType) async {
+//
+//        guard case .contentList(let currentDropData) = viewState else {
+//            return
+//        }
+//
+//        guard currentDropData.initialLowerSection.hasMore else {
+//            return
+//        }
+//
+//        let requestID = UUID()
+//        currentRequestID = requestID
+//
+//        currentPaginationTask?.cancel()
+//
+//        guard requestID == currentRequestID else {
+//            return
+//        }
+//
+//        guard !viewState.isError else {
+//            return
+//        }
+//
+//        viewState = .contentList(
+//            DropData(
+//                topSection: currentDropData.topSection,
+//                initialLowerSection: currentDropData.initialLowerSection,
+//                footerState: .loading
+//            )
+//        )
+//
+//        currentPaginationTask = Task { @MainActor in
+//
+//            defer {
+//                if requestID == currentRequestID {
+//                    currentPaginationTask = nil
+//                }
+//            }
+//
+//            do {
+//                let result = try await dropListDataSource.loadNextPageIfNeeded(
+//                    for: item
+//                )
+//
+//                guard requestID == currentRequestID else {
+//                    return
+//                }
+//
+//                guard case .contentList(let latestDropData) = viewState else {
+//                    return
+//                }
+//
+//                guard !viewState.isError else {
+//                    return
+//                }
+//
+//                switch result {
+//
+//                case .loaded(let mergedPage):
+//
+//                    viewState = .contentList(
+//                        DropData(
+//                            topSection: latestDropData.topSection,
+//                            initialLowerSection: mergedPage,
+//                            footerState: .idle
+//                        )
+//                    )
+//
+//                case .noMore:
+//
+//                    let cached = await dropListDataSource.cachedPage(
+//                        for: item
+//                    ) ?? latestDropData.initialLowerSection
+//
+//                    guard requestID == currentRequestID else {
+//                        return
+//                    }
+//
+//                    viewState = .contentList(
+//                        DropData(
+//                            topSection: latestDropData.topSection,
+//                            initialLowerSection: cached,
+//                            footerState: .idle
+//                        )
+//                    )
+//
+//                case .invalidState:
+//
+//                    viewState = .contentList(
+//                        DropData(
+//                            topSection: latestDropData.topSection,
+//                            initialLowerSection: latestDropData.initialLowerSection,
+//                            footerState: .idle
+//                        )
+//                    )
+//                }
+//
+//            } catch {
+//
+//                guard requestID == currentRequestID else {
+//                    return
+//                }
+//
+//                guard case .contentList(let latestDropData) = viewState else {
+//                    return
+//                }
+//
+//                guard !viewState.isError else {
+//                    return
+//                }
+//
+//                viewState = .contentList(
+//                    DropData(
+//                        topSection: latestDropData.topSection,
+//                        initialLowerSection: latestDropData.initialLowerSection,
+//                        footerState: .error(Localized.Droplist.CompositView.failedToLoadData)
+//                    )
+//                )
+//            }
+//        }
+//    }
+//
+//    // ============================================================
+//    // MARK: - AppSessionManager State
+//    // ============================================================
+//
+//    private func handleHomeManagerState(_ state: DropeState) {
+//
+//        switch state {
+//
+//        case .loading:
+//
+//            viewState = .loading
+//
+//        case .error(let message):
+//
+//            // Глобальная ошибка сессии.
+//            //
+//            // Пользовательские данные больше не считаем актуальными.
+//
+//            playlistUser.reset()
+//
+//            Task {
+//                await dropListDataSource.resetDataRefreshState()
+//            }
+//
+//            viewState = .error(message)
+//
+//        case .myTracks(let tracks):
+//            print(" case .myTracks(let tracks) - \(tracks.count)")
+//
+//            // ====================================================
+//            // PlaylistUser — единый источник истины
+//            // ====================================================
+//            //
+//            // AppSessionManager получил актуальные myTracks.
+//            // Передаём их в общий PlaylistUser.
+//            //
+//            // После этого любой экран, которому передан тот же
+//            // PlaylistUser, может проверить:
+//            //
+//            // playlistUser.contains(videoId:)
+//            //
+//            // и понять, находится ли трек уже у пользователя.
+//            // ====================================================
+//
+//            playlistUser.setTracks(tracks)
+//
+//            Task {
+//                await fetchDataDroplist()
+//            }
+//
+//        case .contentList, .errorList:
+//
+//            break
+//        }
+//    }
+//}
+//
+
+
+
+
+
+
+
+
+
+
+
+
+
 // MARK: - before PlaylistUser
 
 
