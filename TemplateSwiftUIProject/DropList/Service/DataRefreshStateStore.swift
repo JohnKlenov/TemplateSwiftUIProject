@@ -367,47 +367,82 @@
 
 
 
+
 import Foundation
 
-// =================================================
-// MARK: - Data Refresh State Store
-// =================================================
+// MARK: - DataRefreshStateStore
 
 actor DataRefreshStateStore {
 
-    private var lastUpdated: Date?
-    private var revision: Int = 0
+    // MARK: - State
 
-    // =================================================
+    private var lastUpdated: Date?
+
     // MARK: - Update
-    // =================================================
 
     func markUpdated() {
         lastUpdated = Date()
-        revision += 1
     }
+
+    // MARK: - Reset
 
     func reset() {
         lastUpdated = nil
     }
 
-    // =================================================
-    // MARK: - Last Updated
-    // =================================================
+    // MARK: - Read
 
     func currentLastUpdated() -> Date? {
         lastUpdated
     }
-
-    // =================================================
-    // MARK: - Revision
-    // =================================================
-
-    func currentRevision() -> Int {
-        revision
-    }
 }
 
+
+
+
+// MARK: - !!!!!! before add new implemintation in PagesCache + DataRefreshStateStore (Revision from cash) !!!!!!!
+
+
+//import Foundation
+//
+//// =================================================
+//// MARK: - Data Refresh State Store
+//// =================================================
+//
+//actor DataRefreshStateStore {
+//
+//    private var lastUpdated: Date?
+//    private var revision: Int = 0
+//
+//    // =================================================
+//    // MARK: - Update
+//    // =================================================
+//
+//    func markUpdated() {
+//        lastUpdated = Date()
+//        revision += 1
+//    }
+//
+//    func reset() {
+//        lastUpdated = nil
+//    }
+//
+//    // =================================================
+//    // MARK: - Last Updated
+//    // =================================================
+//
+//    func currentLastUpdated() -> Date? {
+//        lastUpdated
+//    }
+//
+//    // =================================================
+//    // MARK: - Revision
+//    // =================================================
+//
+//    func currentRevision() -> Int {
+//        revision
+//    }
+//}
 
 
 

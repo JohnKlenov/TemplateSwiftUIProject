@@ -235,6 +235,7 @@
 
 
 
+
 import Combine
 import Foundation
 
@@ -266,7 +267,6 @@ extension DropeState {
 // ================================================================
 // MARK: - DroplistViewModel
 // ================================================================
-
 
 @MainActor
 final class DroplistViewModel: ObservableObject {
@@ -352,12 +352,6 @@ final class DroplistViewModel: ObservableObject {
         currentPaginationTask?.cancel()
         currentPaginationTask = nil
 
-        dropListDataSource.resetCache()
-
-        Task {
-            await dropListDataSource.resetDataRefreshState()
-        }
-
         // Пользовательские треки больше не считаем актуальными.
         playlistUser.reset()
 
@@ -366,7 +360,17 @@ final class DroplistViewModel: ObservableObject {
 
         viewState = .loading
 
-        sessionManager.retry()
+        // Сначала полностью инвалидируем старый кэш и timestamp.
+        // Только после этого запускаем повторную загрузку сессии.
+        Task { [weak self] in
+            guard let self else {
+                return
+            }
+
+            await dropListDataSource.resetForRetry()
+
+            sessionManager.retry()
+        }
     }
 
     // ============================================================
@@ -375,6 +379,7 @@ final class DroplistViewModel: ObservableObject {
 
     func fetchDataDroplist() async {
         print("func fetchDataDroplist()")
+
         guard !isDropListLoaded else {
             return
         }
@@ -386,6 +391,7 @@ final class DroplistViewModel: ObservableObject {
 
         let result = await dropListDataSource.loadInitialDropList()
 
+        // вот это опасно иначе будет вечный спинер
         guard requestID == currentRequestID else {
             return
         }
@@ -400,11 +406,17 @@ final class DroplistViewModel: ObservableObject {
 
             // Первая успешная загрузка Droplist.
             //
-            // PlaylistUser уже был заполнен из .myTracks
-            // в handleHomeManagerState.
+            // PagesCache уже создал новую revision,
+            // очистил временный кэш и сохранил первую страницу.
             //
-            // Здесь фиксируем актуальность общего состояния данных.
+            // Здесь фиксируем только время успешного обновления.
+
             await dropListDataSource.markDataUpdated()
+
+            // вот это опасно иначе будет вечный спинер
+            guard requestID == currentRequestID else {
+                return
+            }
 
             viewState = .contentList(dropData)
 
@@ -412,7 +424,12 @@ final class DroplistViewModel: ObservableObject {
 
             // Initial load не удался.
             // Состояние актуальности сбрасываем.
+
             await dropListDataSource.resetDataRefreshState()
+
+            guard requestID == currentRequestID else {
+                return
+            }
 
             viewState = .errorList(userError.message)
         }
@@ -423,6 +440,11 @@ final class DroplistViewModel: ObservableObject {
     // ============================================================
 
     func retryFetchDataDroplist() {
+        currentRequestID = UUID()
+
+        currentPaginationTask?.cancel()
+        currentPaginationTask = nil
+
         viewState = .loading
         isDropListLoaded = false
 
@@ -452,6 +474,7 @@ final class DroplistViewModel: ObservableObject {
 
         // Pagination больше не должна продолжать работать
         // со старым состоянием после начала refresh.
+
         currentPaginationTask?.cancel()
         currentPaginationTask = nil
 
@@ -466,8 +489,17 @@ final class DroplistViewModel: ObservableObject {
             }
 
             // Refresh успешно завершён.
-            // Обновляем timestamp/revision общего состояния.
+            //
+            // PagesCache уже создал новую revision,
+            // очистил временный кэш и сохранил первую страницу.
+            //
+            // Здесь обновляем только timestamp успешного обновления.
+
             await dropListDataSource.markDataUpdated()
+
+            guard requestID == currentRequestID else {
+                return
+            }
 
             print("Soft refresh success — UI changed")
 
@@ -544,6 +576,12 @@ final class DroplistViewModel: ObservableObject {
 
         currentPaginationTask = Task { @MainActor in
 
+            defer {
+                if requestID == currentRequestID {
+                    currentPaginationTask = nil
+                }
+            }
+
             do {
                 let result = try await dropListDataSource.loadNextPageIfNeeded(
                     for: item
@@ -578,6 +616,10 @@ final class DroplistViewModel: ObservableObject {
                     let cached = await dropListDataSource.cachedPage(
                         for: item
                     ) ?? latestDropData.initialLowerSection
+
+                    guard requestID == currentRequestID else {
+                        return
+                    }
 
                     viewState = .contentList(
                         DropData(
@@ -620,8 +662,6 @@ final class DroplistViewModel: ObservableObject {
                     )
                 )
             }
-
-            currentPaginationTask = nil
         }
     }
 
@@ -642,6 +682,7 @@ final class DroplistViewModel: ObservableObject {
             // Глобальная ошибка сессии.
             //
             // Пользовательские данные больше не считаем актуальными.
+
             playlistUser.reset()
 
             Task {
@@ -686,6 +727,12 @@ final class DroplistViewModel: ObservableObject {
 
 
 
+
+
+
+// MARK: - !!!!!! before add new implemintation in PagesCache + DataRefreshStateStore (Revision from cash) !!!!!!!
+
+
 //import Combine
 //import Foundation
 //
@@ -717,6 +764,7 @@ final class DroplistViewModel: ObservableObject {
 //// ================================================================
 //// MARK: - DroplistViewModel
 //// ================================================================
+//
 //
 //@MainActor
 //final class DroplistViewModel: ObservableObject {
@@ -802,6 +850,12 @@ final class DroplistViewModel: ObservableObject {
 //        currentPaginationTask?.cancel()
 //        currentPaginationTask = nil
 //
+//        dropListDataSource.resetCache()
+//
+//        Task {
+//            await dropListDataSource.resetDataRefreshState()
+//        }
+//
 //        // Пользовательские треки больше не считаем актуальными.
 //        playlistUser.reset()
 //
@@ -810,17 +864,7 @@ final class DroplistViewModel: ObservableObject {
 //
 //        viewState = .loading
 //
-//        // Сначала полностью инвалидируем старый кэш и timestamp.
-//        // Только после этого запускаем повторную загрузку сессии.
-//        Task { [weak self] in
-//            guard let self else {
-//                return
-//            }
-//
-//            await dropListDataSource.resetForRetry()
-//
-//            sessionManager.retry()
-//        }
+//        sessionManager.retry()
 //    }
 //
 //    // ============================================================
@@ -829,7 +873,6 @@ final class DroplistViewModel: ObservableObject {
 //
 //    func fetchDataDroplist() async {
 //        print("func fetchDataDroplist()")
-//
 //        guard !isDropListLoaded else {
 //            return
 //        }
@@ -855,16 +898,11 @@ final class DroplistViewModel: ObservableObject {
 //
 //            // Первая успешная загрузка Droplist.
 //            //
-//            // PagesCache уже создал новую revision,
-//            // очистил временный кэш и сохранил первую страницу.
+//            // PlaylistUser уже был заполнен из .myTracks
+//            // в handleHomeManagerState.
 //            //
-//            // Здесь фиксируем только время успешного обновления.
-//
+//            // Здесь фиксируем актуальность общего состояния данных.
 //            await dropListDataSource.markDataUpdated()
-//
-//            guard requestID == currentRequestID else {
-//                return
-//            }
 //
 //            viewState = .contentList(dropData)
 //
@@ -872,12 +910,7 @@ final class DroplistViewModel: ObservableObject {
 //
 //            // Initial load не удался.
 //            // Состояние актуальности сбрасываем.
-//
 //            await dropListDataSource.resetDataRefreshState()
-//
-//            guard requestID == currentRequestID else {
-//                return
-//            }
 //
 //            viewState = .errorList(userError.message)
 //        }
@@ -888,11 +921,6 @@ final class DroplistViewModel: ObservableObject {
 //    // ============================================================
 //
 //    func retryFetchDataDroplist() {
-//        currentRequestID = UUID()
-//
-//        currentPaginationTask?.cancel()
-//        currentPaginationTask = nil
-//
 //        viewState = .loading
 //        isDropListLoaded = false
 //
@@ -922,7 +950,6 @@ final class DroplistViewModel: ObservableObject {
 //
 //        // Pagination больше не должна продолжать работать
 //        // со старым состоянием после начала refresh.
-//
 //        currentPaginationTask?.cancel()
 //        currentPaginationTask = nil
 //
@@ -937,17 +964,8 @@ final class DroplistViewModel: ObservableObject {
 //            }
 //
 //            // Refresh успешно завершён.
-//            //
-//            // PagesCache уже создал новую revision,
-//            // очистил временный кэш и сохранил первую страницу.
-//            //
-//            // Здесь обновляем только timestamp успешного обновления.
-//
+//            // Обновляем timestamp/revision общего состояния.
 //            await dropListDataSource.markDataUpdated()
-//
-//            guard requestID == currentRequestID else {
-//                return
-//            }
 //
 //            print("Soft refresh success — UI changed")
 //
@@ -1024,12 +1042,6 @@ final class DroplistViewModel: ObservableObject {
 //
 //        currentPaginationTask = Task { @MainActor in
 //
-//            defer {
-//                if requestID == currentRequestID {
-//                    currentPaginationTask = nil
-//                }
-//            }
-//
 //            do {
 //                let result = try await dropListDataSource.loadNextPageIfNeeded(
 //                    for: item
@@ -1064,10 +1076,6 @@ final class DroplistViewModel: ObservableObject {
 //                    let cached = await dropListDataSource.cachedPage(
 //                        for: item
 //                    ) ?? latestDropData.initialLowerSection
-//
-//                    guard requestID == currentRequestID else {
-//                        return
-//                    }
 //
 //                    viewState = .contentList(
 //                        DropData(
@@ -1110,6 +1118,8 @@ final class DroplistViewModel: ObservableObject {
 //                    )
 //                )
 //            }
+//
+//            currentPaginationTask = nil
 //        }
 //    }
 //
@@ -1130,7 +1140,6 @@ final class DroplistViewModel: ObservableObject {
 //            // Глобальная ошибка сессии.
 //            //
 //            // Пользовательские данные больше не считаем актуальными.
-//
 //            playlistUser.reset()
 //
 //            Task {
@@ -1169,11 +1178,6 @@ final class DroplistViewModel: ObservableObject {
 //        }
 //    }
 //}
-//
-
-
-
-
 
 
 

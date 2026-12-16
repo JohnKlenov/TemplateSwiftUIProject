@@ -70,19 +70,31 @@
 
 import Foundation
 
+// MARK: - PagesCache
+
 actor PagesCache {
+
+    // MARK: - Cached State
 
     private var temporaryCache: [String: LowerSectionPage] = [:]
     private var permanentCache: [String: LowerSectionPage] = [:]
 
-    // Защита от параллельной пагинации одного списка.
     private var loadingKeys: Set<String> = []
 
-    // MARK: - Get
+    // MARK: - Revision
+
+    private var revision: Int = 0
+
+    func currentRevision() -> Int {
+        revision
+    }
+
+    // MARK: - Read
 
     func get(
-        _ key: some PageCacheKey
+        _ key: any PageCacheKey
     ) -> LowerSectionPage? {
+
         if key.isPermanentCache {
             return permanentCache[key.cacheKey]
         }
@@ -90,70 +102,108 @@ actor PagesCache {
         return temporaryCache[key.cacheKey]
     }
 
-    // =================================================
-    // MARK: - Cache
-    // =================================================
+    /// Возвращает страницу и её revision в одном обращении к actor.
+    func getSnapshot(
+        _ key: any PageCacheKey
+    ) -> (page: LowerSectionPage, revision: Int)? {
 
-//    func set(
-//        _ key: some PageCacheKey,
-//        page: LowerSectionPage
-//    ) {
-//        if key.isPermanentCache {
-//            permanentCache[key.cacheKey] = page
-//        } else {
-//            temporaryCache[key.cacheKey] = page
-//        }
-//
-//        // Выводим All Tracks после каждого обновления кэша.
-//        #if DEBUG
-//        if key.cacheKey == "allTracks" {
-//            printAllTracks(page)
-//        }
-//        #endif
-//    }
-    // MARK: - Set
+        guard let page = get(key) else {
+            return nil
+        }
 
-    
+        return (page, revision)
+    }
+
+    // MARK: - Write
+
+    /// Запись временного кэша только для той версии,
+    /// в которой начиналась загрузка.
+    @discardableResult
     func set(
-        _ key: some PageCacheKey,
-        page: LowerSectionPage
-    ) {
+        _ key: any PageCacheKey,
+        page: LowerSectionPage,
+        expectedRevision: Int
+    ) -> Bool {
+
+        if key.isPermanentCache {
+            permanentCache[key.cacheKey] = page
+            return true
+        }
+
+        guard revision == expectedRevision else {
+            return false
+        }
+
+        temporaryCache[key.cacheKey] = page
+        return true
+    }
+
+    // MARK: - Replace Temporary Cache
+
+    /// Атомарно создаёт новую версию временного кэша,
+    /// очищает старые страницы и сохраняет первую страницу Droplist.
+    ///
+    /// Если revision уже изменился во время загрузки,
+    /// операция не выполняется.
+    @discardableResult
+    func replaceTemporaryCache(
+        with key: any PageCacheKey,
+        page: LowerSectionPage,
+        expectedRevision: Int
+    ) -> Int? {
+
+        guard revision == expectedRevision else {
+            return nil
+        }
+
+        revision += 1
+        temporaryCache.removeAll()
+
         if key.isPermanentCache {
             permanentCache[key.cacheKey] = page
         } else {
             temporaryCache[key.cacheKey] = page
         }
+
+        return revision
     }
 
     // MARK: - Remove
 
     func remove(
-        _ key: some PageCacheKey
+        _ key: any PageCacheKey
     ) {
-        temporaryCache.removeValue(forKey: key.cacheKey)
-        permanentCache.removeValue(forKey: key.cacheKey)
+
+        if key.isPermanentCache {
+            permanentCache.removeValue(forKey: key.cacheKey)
+        } else {
+            temporaryCache.removeValue(forKey: key.cacheKey)
+        }
     }
 
     // MARK: - Reset
 
-    /// Очищает временный кэш.
-    /// Постоянный кэш экранов деталей сохраняется.
+    /// Инвалидирует запросы старой версии
+    /// и очищает временный кэш.
     func reset() {
+        revision += 1
         temporaryCache.removeAll()
     }
 
-    /// Полностью очищает оба хранилища.
+    /// Инвалидирует запросы старой версии
+    /// и очищает оба кэша.
     func resetAll() {
+        revision += 1
         temporaryCache.removeAll()
         permanentCache.removeAll()
-        loadingKeys.removeAll()
     }
 
     // MARK: - Contains
 
     func contains(
-        _ key: some PageCacheKey
+        _ key: any PageCacheKey
     ) -> Bool {
+
         if key.isPermanentCache {
             return permanentCache[key.cacheKey] != nil
         }
@@ -161,11 +211,12 @@ actor PagesCache {
         return temporaryCache[key.cacheKey] != nil
     }
 
-    // MARK: - Pagination Lock
+    // MARK: - Loading
 
     func beginLoading(
-        _ key: some PageCacheKey
+        _ key: any PageCacheKey
     ) -> Bool {
+
         guard !loadingKeys.contains(key.cacheKey) else {
             return false
         }
@@ -175,48 +226,179 @@ actor PagesCache {
     }
 
     func endLoading(
-        _ key: some PageCacheKey
+        _ key: any PageCacheKey
     ) {
         loadingKeys.remove(key.cacheKey)
     }
-    
-    // =================================================
-    // MARK: - Debug
-    // =================================================
+}
+
+
+
+
+
+
+
+// MARK: - !!!!!! before add new implemintation in PagesCache + DataRefreshStateStore (Revision from cash) !!!!!!!
+
+
+
+
+
+//import Foundation
 //
-//    #if DEBUG
-//    private func printAllTracks(
-//        _ page: LowerSectionPage
-//    ) {
-//        print("""
+//actor PagesCache {
 //
-//        =================================================
-//        ALL TRACKS CACHE
-//        Total tracks: \(page.items.count)
-//        Has more: \(page.hasMore)
-//        =================================================
+//    private var temporaryCache: [String: LowerSectionPage] = [:]
+//    private var permanentCache: [String: LowerSectionPage] = [:]
 //
-//        """)
+//    // Защита от параллельной пагинации одного списка.
+//    private var loadingKeys: Set<String> = []
 //
-//        for (index, item) in page.items.enumerated() {
-//            print("""
-//            [\(index + 1)]
-//            ID: \(item.id)
-//            Title: \(item.title)
-//            Artist: \(item.subtitle ?? "nil")
-//            Tag: \(item.tag ?? "nil")
-//            -------------------------------------------------
-//            """)
+//    // MARK: - Get
+//
+//    func get(
+//        _ key: some PageCacheKey
+//    ) -> LowerSectionPage? {
+//        if key.isPermanentCache {
+//            return permanentCache[key.cacheKey]
 //        }
 //
-//        print("""
-//        =================================================
-//        END ALL TRACKS CACHE
-//        =================================================
-//        """)
+//        return temporaryCache[key.cacheKey]
 //    }
-//    #endif
-}
+//
+//    // =================================================
+//    // MARK: - Cache
+//    // =================================================
+//
+////    func set(
+////        _ key: some PageCacheKey,
+////        page: LowerSectionPage
+////    ) {
+////        if key.isPermanentCache {
+////            permanentCache[key.cacheKey] = page
+////        } else {
+////            temporaryCache[key.cacheKey] = page
+////        }
+////
+////        // Выводим All Tracks после каждого обновления кэша.
+////        #if DEBUG
+////        if key.cacheKey == "allTracks" {
+////            printAllTracks(page)
+////        }
+////        #endif
+////    }
+//    // MARK: - Set
+//
+//    
+//    func set(
+//        _ key: some PageCacheKey,
+//        page: LowerSectionPage
+//    ) {
+//        if key.isPermanentCache {
+//            permanentCache[key.cacheKey] = page
+//        } else {
+//            temporaryCache[key.cacheKey] = page
+//        }
+//    }
+//
+//    // MARK: - Remove
+//
+//    func remove(
+//        _ key: some PageCacheKey
+//    ) {
+//        temporaryCache.removeValue(forKey: key.cacheKey)
+//        permanentCache.removeValue(forKey: key.cacheKey)
+//    }
+//
+//    // MARK: - Reset
+//
+//    /// Очищает временный кэш.
+//    /// Постоянный кэш экранов деталей сохраняется.
+//    func reset() {
+//        temporaryCache.removeAll()
+//    }
+//
+//    /// Полностью очищает оба хранилища.
+//    func resetAll() {
+//        temporaryCache.removeAll()
+//        permanentCache.removeAll()
+//        loadingKeys.removeAll()
+//    }
+//
+//    // MARK: - Contains
+//
+//    func contains(
+//        _ key: some PageCacheKey
+//    ) -> Bool {
+//        if key.isPermanentCache {
+//            return permanentCache[key.cacheKey] != nil
+//        }
+//
+//        return temporaryCache[key.cacheKey] != nil
+//    }
+//
+//    // MARK: - Pagination Lock
+//
+//    func beginLoading(
+//        _ key: some PageCacheKey
+//    ) -> Bool {
+//        guard !loadingKeys.contains(key.cacheKey) else {
+//            return false
+//        }
+//
+//        loadingKeys.insert(key.cacheKey)
+//        return true
+//    }
+//
+//    func endLoading(
+//        _ key: some PageCacheKey
+//    ) {
+//        loadingKeys.remove(key.cacheKey)
+//    }
+//    
+//    // =================================================
+//    // MARK: - Debug
+//    // =================================================
+////
+////    #if DEBUG
+////    private func printAllTracks(
+////        _ page: LowerSectionPage
+////    ) {
+////        print("""
+////
+////        =================================================
+////        ALL TRACKS CACHE
+////        Total tracks: \(page.items.count)
+////        Has more: \(page.hasMore)
+////        =================================================
+////
+////        """)
+////
+////        for (index, item) in page.items.enumerated() {
+////            print("""
+////            [\(index + 1)]
+////            ID: \(item.id)
+////            Title: \(item.title)
+////            Artist: \(item.subtitle ?? "nil")
+////            Tag: \(item.tag ?? "nil")
+////            -------------------------------------------------
+////            """)
+////        }
+////
+////        print("""
+////        =================================================
+////        END ALL TRACKS CACHE
+////        =================================================
+////        """)
+////    }
+////    #endif
+//}
+
+
+
+
+
+
 
 
 

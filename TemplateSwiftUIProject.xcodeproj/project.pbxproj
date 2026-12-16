@@ -55,6 +55,7 @@
 		5E54663A2F961529009D7210 /* DroplistViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E5466392F961529009D7210 /* DroplistViewModel.swift */; };
 		5E54663C2F961927009D7210 /* AppSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E54663B2F961927009D7210 /* AppSessionManager.swift */; };
 		5E54663E2F9F4325009D7210 /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = 5E54663D2F9F4325009D7210 /* FirebaseFunctions */; };
+		5E57809730D2C0BE007DA6C5 /* Untitled.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E57809630D2C0B9007DA6C5 /* Untitled.swift */; };
 		5E8F9C672D537949004036F6 /* TabSwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E8F9C662D537949004036F6 /* TabSwitcher.swift */; };
 		5E8F9C692D5379AF004036F6 /* HomeCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E8F9C682D5379AF004036F6 /* HomeCoordinator.swift */; };
 		5E8F9C6C2D537A03004036F6 /* ViewBuilderService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E8F9C6B2D537A03004036F6 /* ViewBuilderService.swift */; };
@@ -262,6 +263,7 @@
 		5E5466372F961494009D7210 /* DroplistContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DroplistContentView.swift; sourceTree = "<group>"; };
 		5E5466392F961529009D7210 /* DroplistViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DroplistViewModel.swift; sourceTree = "<group>"; };
 		5E54663B2F961927009D7210 /* AppSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSessionManager.swift; sourceTree = "<group>"; };
+		5E57809630D2C0B9007DA6C5 /* Untitled.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Untitled.swift; sourceTree = "<group>"; };
 		5E8F9C662D537949004036F6 /* TabSwitcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabSwitcher.swift; sourceTree = "<group>"; };
 		5E8F9C682D5379AF004036F6 /* HomeCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeCoordinator.swift; sourceTree = "<group>"; };
 		5E8F9C6B2D537A03004036F6 /* ViewBuilderService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewBuilderService.swift; sourceTree = "<group>"; };
@@ -693,6 +695,7 @@
 		5E54662E2F960FEE009D7210 /* ViewModel */ = {
 			isa = PBXGroup;
 			children = (
+				5E57809630D2C0B9007DA6C5 /* Untitled.swift */,
 				5E5466392F961529009D7210 /* DroplistViewModel.swift */,
 				5EBBE6E62FBB01D6009AC141 /* DropViewModel.swift */,
 			);
@@ -1761,6 +1764,7 @@
 				5EC332DC2E3E4AF50051BE5B /* ReauthenticateViewInjected.swift in Sources */,
 				5EA0829A2EAFAD8300E244B8 /* UserInfoCellManager.swift in Sources */,
 				5EC94A122CC59585003736A9 /* HomeContentViewModel.swift in Sources */,
+				5E57809730D2C0BE007DA6C5 /* Untitled.swift in Sources */,
 				5E8F9CC32D81A4A7004036F6 /* MallCell.swift in Sources */,
 				5EA2E6052DE34EE000C53E52 /* OrientationInfo.swift in Sources */,
 				5E8F9CBD2D81A401004036F6 /* MallsSectionView.swift in Sources */,
