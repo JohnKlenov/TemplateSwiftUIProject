@@ -157,6 +157,9 @@ enum AppInternalError: Int, Error {
     case googleMissingClientID
     case googleMissingPresentingVC
     case googleMissingTokens
+    
+    // Ошибки внутренней логики приложения
+    case cacheInvalidated
 
 
 }
@@ -233,7 +236,8 @@ extension AppInternalError: LocalizedError {
             return Localized.AppInternalError.googleMissingTokens
         case .firebaseReturnedNilResult:
             return Localized.AppInternalError.firebaseReturnedNilResult
-
+        case .cacheInvalidated:
+            return Localized.AppInternalError.cacheInvalidated
 
         }
     }
@@ -293,8 +297,8 @@ extension AppInternalError {
             return "Google Sign-In returned missing or invalid tokens"
         case .firebaseReturnedNilResult:
             return "Firebase returned nil result in an operation that should always return either a result or an error"
-
-
+        case .cacheInvalidated:
+            return "Cache was invalidated while the operation was in progress"
         }
     }
 }

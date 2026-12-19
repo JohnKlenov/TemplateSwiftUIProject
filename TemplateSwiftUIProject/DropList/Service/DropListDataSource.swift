@@ -51,10 +51,6 @@ struct DropListUserFacingError: Error {
     let message: String
 }
 
-enum DropListDataSourceError: Error {
-    case cacheInvalidated
-}
-
 final class DropListDataSource {
 
     // MARK: - Dependencies
@@ -96,15 +92,15 @@ final class DropListDataSource {
 
     /// Оставлен для совместимости с существующими вызовами.
     /// В новых async-сценариях предпочтительно использовать resetCacheAsync().
-    func resetCache() {
-        Task {
-            await pagesCache.reset()
-        }
-    }
-
-    func resetCacheAsync() async {
-        await pagesCache.reset()
-    }
+//    func resetCache() {
+//        Task {
+//            await pagesCache.reset()
+//        }
+//    }
+//
+//    func resetCacheAsync() async {
+//        await pagesCache.reset()
+//    }
 
     func cachedPage(
         for item: CarouselItemType
@@ -164,7 +160,7 @@ final class DropListDataSource {
                 page: firstPage,
                 expectedRevision: expectedRevision
             ) != nil else {
-                throw DropListDataSourceError.cacheInvalidated
+                throw AppInternalError.cacheInvalidated
             }
 
             let dropData = DropData(
@@ -207,14 +203,18 @@ final class DropListDataSource {
         )
 
         guard didSave else {
-            throw DropListDataSourceError.cacheInvalidated
+            throw AppInternalError.cacheInvalidated
         }
 
         return firstPage
     }
 
     // MARK: - Pagination
-
+    // Защищаем пагинацию от одновременных запросов для одного списка.
+    // beginLoading() атомарно проверяет и устанавливает блокировку по ключу списка.
+    // Если загрузка уже выполняется, повторный запрос отклоняется.
+    // После завершения загрузки или возникновения ошибки endLoading() снимает блокировку,
+    // позволяя при следующем вызове загрузить новую страницу.
     func loadNextPageIfNeeded(
         for item: CarouselItemType
     ) async throws -> NextPageResult {
@@ -250,6 +250,7 @@ final class DropListDataSource {
 
             let mergedPage: LowerSectionPage
 
+            // Пустая страница означает конец списка.
             if nextPage.items.isEmpty {
                 mergedPage = LowerSectionPage(
                     items: currentPage.items,
@@ -311,7 +312,7 @@ final class DropListDataSource {
                 page: firstPage,
                 expectedRevision: expectedRevision
             ) != nil else {
-                throw DropListDataSourceError.cacheInvalidated
+                throw AppInternalError.cacheInvalidated
             }
 
             return DropData(
@@ -425,7 +426,7 @@ extension DropListDataSource {
         )
 
         guard didSave else {
-            throw DropListDataSourceError.cacheInvalidated
+            throw AppInternalError.cacheInvalidated
         }
 
         return page
@@ -544,7 +545,7 @@ extension DropListDataSource {
         )
 
         guard didSave else {
-            throw DropListDataSourceError.cacheInvalidated
+            throw AppInternalError.cacheInvalidated
         }
 
         return page

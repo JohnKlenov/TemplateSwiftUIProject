@@ -353,6 +353,7 @@ enum Localized {
         static var googleMissingClientID = "error.custom_firebase.google_missing_client_id"
         static var googleMissingPresentingVC = "error.custom_firebase.google_missing_presenting_vc"
         static var googleMissingTokens = "error.custom_firebase.google_missing_tokens"
+        static var cacheInvalidated = "error.custom_firebase.cache_invalidated"
     }
     
     enum FirebaseInternalError {

@@ -300,7 +300,7 @@
 "error.custom_firebase.missing_primary_provider_for_permanent_user" = "Failed to determine the primary provider for a permanent user.";
 "error.custom_firebase.storage_returned_nil_url" = "Failed to retrieve the download URL from Firebase Storage.";
 "error.custom_firebase.firebase_returned_nil_result" = "Firebase returned a nil result.";
-
+"error.custom_firebase.cache_invalidated" = "The data cache was updated during the operation. Please try again.";
 
 // ошибки Google SDK
 "error.custom_firebase.google_missing_client_id" = "Missing clientID in GoogleService-Info.plist. Check your Firebase configuration.";

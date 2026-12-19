@@ -265,7 +265,7 @@ final class DroplistViewModelBefore: ObservableObject {
         currentPaginationTask?.cancel()
         currentPaginationTask = nil
 
-        dropListDataSource.resetCache()
+//        dropListDataSource.resetCache()
 
         Task {
             await dropListDataSource.resetDataRefreshState()
